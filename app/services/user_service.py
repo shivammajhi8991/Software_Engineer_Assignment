@@ -54,6 +54,13 @@ def get_user(user_id: int) -> User:
     return user
 
 
+def get_user_by_email(email: str) -> User:
+    user = User.query.filter_by(email=email.strip()).first()
+    if user is None:
+        raise UserNotFoundError("User not found")
+    return user
+
+
 def create_user(payload: dict) -> User:
     cleaned_payload = _validate_payload(payload)
     user = User(**cleaned_payload)

@@ -37,6 +37,7 @@ requirements.txt
 
    ```bash
    set DATABASE_URL=mysql+pymysql://root:password@localhost/users
+   set JWT_SECRET_KEY=replace-this-secret
    ```
 
 5. Create the table:
@@ -56,11 +57,57 @@ requirements.txt
    python run.py
    ```
 
+7. Seed at least one user record directly in MySQL so you can log in and obtain a JWT:
+
+   ```sql
+   INSERT INTO users (name, email, role)
+   VALUES ('Admin User', 'admin@example.com', 'admin');
+   ```
+
 ## API Endpoints
+
+### Authentication
+
+#### `POST /auth/login`
+
+Returns a JWT for an existing user email.
+
+Example request:
+
+```json
+{
+  "email": "admin@example.com"
+}
+```
+
+Example response:
+
+```json
+{
+  "success": true,
+  "data": {
+    "access_token": "jwt-token-here",
+    "user": {
+      "id": 1,
+      "name": "Admin User",
+      "email": "admin@example.com",
+      "role": "admin"
+    }
+  }
+}
+```
+
+#### `curl`
+
+```bash
+curl -X POST http://127.0.0.1:5000/auth/login ^
+  -H "Content-Type: application/json" ^
+  -d "{\"email\":\"admin@example.com\"}"
+```
 
 ### `GET /users`
 
-Returns paginated users.
+Returns paginated users. Requires `Authorization: Bearer <token>`.
 
 Example request:
 
@@ -87,11 +134,27 @@ Example response:
 }
 ```
 
+#### `curl`
+
+```bash
+curl "http://127.0.0.1:5000/users?page=1&limit=10" ^
+  -H "Authorization: Bearer <jwt_token>"
+```
+
 ### `GET /users?search=alice`
 
-Searches by partial name or email.
+Searches by partial name or email. Requires JWT auth.
+
+#### `curl`
+
+```bash
+curl "http://127.0.0.1:5000/users?search=alice" ^
+  -H "Authorization: Bearer <jwt_token>"
+```
 
 ### `GET /users/<id>`
+
+Requires JWT auth.
 
 Example success response:
 
@@ -116,7 +179,16 @@ Example error response:
 }
 ```
 
+#### `curl`
+
+```bash
+curl http://127.0.0.1:5000/users/1 ^
+  -H "Authorization: Bearer <jwt_token>"
+```
+
 ### `POST /users`
+
+Requires JWT auth and an `admin` role.
 
 Example request:
 
@@ -160,6 +232,31 @@ Example validation response:
 }
 ```
 
+Example forbidden response:
+
+```json
+{
+  "success": false,
+  "error": "Admin access required"
+}
+```
+
+#### `curl`
+
+```bash
+curl -X POST http://127.0.0.1:5000/users ^
+  -H "Authorization: Bearer <jwt_token>" ^
+  -H "Content-Type: application/json" ^
+  -d "{\"name\":\"Alice\",\"email\":\"alice@example.com\",\"role\":\"admin\"}"
+```
+
+## Postman Collection
+
+Import [Software_Engineer_Assignment.postman_collection.json](d:/assignment/Software_Engineer_Assignment/postman/Software_Engineer_Assignment.postman_collection.json) from `postman/`.
+
+- Set `base_url` to your local server, usually `http://127.0.0.1:5000`.
+- Run `Login` first and copy the returned token into the `jwt_token` collection variable.
+
 ## Database Schema
 
 - Database: `users`
@@ -175,6 +272,8 @@ Example validation response:
 - The MySQL server is available locally or through a reachable connection string in `DATABASE_URL`.
 - The `users` table is created manually as requested by the assignment.
 - Pagination defaults to `page=1` and `limit=10` when not provided.
+- JWT login is intentionally simplified to email-only lookup because the original assignment schema does not include a password column.
+- The first login-capable user is seeded manually or already present in the database.
 
 ## Short Answers
 
@@ -202,4 +301,4 @@ Flask matches the assignment well because the API surface is small, and the fram
 
 - AI tools used: Codex / GPT-5
 - AI-generated parts: initial project scaffolding, endpoint implementation, and README draft
-- Manual modifications: framework choice, validation rules, API response design, and assignment-specific documentation content
+- Manual modifications: framework choice, validation rules, JWT flow design within the schema constraints, API response design, and assignment-specific documentation content

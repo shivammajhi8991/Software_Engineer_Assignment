@@ -1,4 +1,5 @@
 from flask import Blueprint, jsonify, request
+from flask_jwt_extended import get_jwt, jwt_required
 
 from app.services.user_service import (
     DuplicateEmailError,
@@ -13,6 +14,7 @@ users_bp = Blueprint("users", __name__)
 
 
 @users_bp.get("/users")
+@jwt_required()
 def get_users():
     search = request.args.get("search")
     page = _parse_positive_int(request.args.get("page", 1), "page")
@@ -23,7 +25,12 @@ def get_users():
 
 
 @users_bp.post("/users")
+@jwt_required()
 def post_user():
+    claims = get_jwt()
+    if claims.get("role") != "admin":
+        return jsonify({"success": False, "error": "Admin access required"}), 403
+
     try:
         user = create_user(request.get_json(silent=True))
     except ValidationError as exc:
@@ -35,6 +42,7 @@ def post_user():
 
 
 @users_bp.get("/users/<int:user_id>")
+@jwt_required()
 def get_user_by_id(user_id: int):
     try:
         user = get_user(user_id)
